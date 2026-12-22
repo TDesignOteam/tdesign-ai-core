@@ -249,6 +249,59 @@ describe('ChatEngine', () => {
     expect(mocks.serviceInstances[0].closeConnect).not.toHaveBeenCalled();
   });
 
+  it('历史请求失败不影响后续流式消息及其内容块正常完成', async () => {
+    const engine = new ChatEngine();
+    await engine.init({ transport: 'sse', protocol: 'agui' });
+    vi.mocked(engine.getStreamHandler().handleStream)
+      .mockImplementationOnce(async (_, context) => {
+        context.handleError(context.messageId!, new Error('Failed to fetch'));
+      })
+      .mockImplementationOnce(async (params, context) => {
+        const id = context.messageId!;
+        context.processMessageResult(id, { type: 'markdown', data: 'answer', status: 'streaming' });
+        context.handleComplete(id, false, params);
+      });
+
+    await engine.sendAIMessage({ params: { prompt: 'first' } });
+    await engine.sendAIMessage({ params: { prompt: 'second' } });
+
+    expect(engine.messages).toMatchObject([
+      { status: 'error' },
+      { status: 'complete', content: [{ data: 'answer', status: 'complete' }] },
+    ]);
+  });
+
+  it('当前消息中任一内容块失败时，正常结束流仍保留错误状态', async () => {
+    const engine = new ChatEngine();
+    await engine.init({ transport: 'sse' });
+    vi.mocked(engine.getStreamHandler().handleStream).mockImplementation(async (params, context) => {
+      const id = context.messageId!;
+      context.messageStore.replaceContent(id, [
+        { type: 'text', data: 'failed', status: 'error' },
+        { type: 'markdown', data: 'answer', status: 'complete' },
+      ]);
+      context.handleComplete(id, false, params);
+    });
+
+    await engine.sendAIMessage({ params: { prompt: 'hello' } });
+
+    expect(engine.messages[0].status).toBe('error');
+  });
+
+  it('当前请求失败后收到完成回调时保留消息错误状态', async () => {
+    const engine = new ChatEngine();
+    await engine.init({ transport: 'sse' });
+    vi.mocked(engine.getStreamHandler().handleStream).mockImplementation(async (params, context) => {
+      const id = context.messageId!;
+      context.handleError(id, new Error('Failed to fetch'));
+      context.handleComplete(id, false, params);
+    });
+
+    await engine.sendAIMessage({ params: { prompt: 'hello' } });
+
+    expect(engine.messages[0].status).toBe('error');
+  });
+
   it('处理器完成流式时应用自定义 onComplete 内容', async () => {
     const customContent = [{ type: 'text' as const, data: 'custom answer' }];
     const engine = new ChatEngine();
