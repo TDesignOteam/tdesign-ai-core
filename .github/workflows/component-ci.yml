@@ -7,13 +7,47 @@ on:
     paths:
       - 'packages/**'
       - '.github/workflows/component-ci.yml'
+      - '.github/workflows/component-ci-call.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  tdesign-react:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+
+      - run: pnpm ci
+
+      - name: Pack chat engine
+        run: |
+          pnpm -C packages/chat-engine pack --out tdesign-ai-chat-engine.tgz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tdesign-ai-chat-engine
+          path: packages/chat-engine/tdesign-ai-chat-engine.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+      - run: echo ${{ github.event.number }} > pr-id.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pr-id
+          path: pr-id.txt
+          retention-days: 5
+
+  tdesign-react-chat:
+    needs: pack
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -35,7 +69,7 @@ jobs:
 
     steps:
       - name: Checkout tdesign-react
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: Tencent/tdesign-react
           submodules: recursive
@@ -43,13 +77,20 @@ jobs:
       - run: rm -rf packages/ai-core
 
       - name: Checkout tdesign-ai-core
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           path: packages/ai-core
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: tdesign-ai-chat-engine
+
+      - name: Override @tdesign/ai-chat-engine
+        run: npm pkg set 'pnpm.overrides.@tdesign/ai-chat-engine=file:./tdesign-ai-chat-engine.tgz'
+
       - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
 
@@ -60,6 +101,7 @@ jobs:
       - if: matrix.script == 'preview'
         uses: actions/upload-artifact@v7
         with:
-          name: tdesign-react-site
-          path: packages/tdesign-react/site/dist
+          name: tdesign-react-chat-site
+          path: packages/tdesign-react-aigc/site/dist
+          if-no-files-found: error
           retention-days: 5
