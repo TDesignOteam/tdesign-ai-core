@@ -62,7 +62,7 @@ import type { ChatServiceConfig } from '@tdesign/ai-chat-engine';
 ### 环境要求
 
 - Node.js `^22.22.1 || >=24.11.0`（见 `.node-version`）
-- pnpm `9.15.9`
+- pnpm `12.30.1`
 
 ### 常用命令
 
