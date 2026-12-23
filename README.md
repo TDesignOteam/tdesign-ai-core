@@ -4,7 +4,7 @@ TDesign AIGC 领域框架无关的核心 SDK 集合。
 
 ## 定位
 
-本仓库承载 TDesign 设计体系中所有 **框架无关** 的 AIGC 核心逻辑，以 git submodule 方式被 tdesign-react、tdesign-vue-next、tdesign-miniprogram 等组件库引入。
+本仓库提供框架无关的 AIGC 核心能力。组件库可通过 npm 包或 Git Submodule 接入聊天引擎。
 
 ## 包结构
 
@@ -25,37 +25,41 @@ tdesign-ai-core (本仓库, 框架无关)
     ├── StreamHandlers (Strategy: Default / AGUI / OpenClaw)
     ├── Adapters (AGUI / OpenClaw / json-render / A2UI)
     └── Server (SSE Client / WebSocket Client / Batch)
-
-tdesign-react / tdesign-vue-next / tdesign-miniprogram (宿主仓库)
-└── packages/ai-core  ← git submodule 挂载点
-    以 workspace 包方式引用 @tdesign/ai-chat-engine
-    各框架实现自己的 hooks/composables/behaviors 绑定层
 ```
 
-## 作为 Submodule 使用
+## 使用聊天引擎
 
-### 添加到宿主仓库
+```bash
+pnpm add @tdesign/ai-chat-engine immer@^10
+```
+
+```typescript
+import ChatEngine, { type ChatServiceConfig } from '@tdesign/ai-chat-engine';
+```
+
+`@tdesign/ai-chat-engine` 的包入口统一指向 `dist`。默认导入使用 `dist/index.mjs`，类型声明为 `dist/index.d.mts`，`@tdesign/ai-chat-engine/iife` 指向浏览器脚本 `dist/index.iife.js`。
+
+### 通过 Git Submodule 联调
 
 ```bash
 git submodule add https://github.com/TDesignOteam/tdesign-ai-core.git packages/ai-core
 ```
 
-### 在宿主仓库中引用
-
-宿主仓库的 `pnpm-workspace.yaml` 通常已包含 `packages/**`，因此 submodule 内的子包会自动被发现为 workspace 成员。
-
-开发态的 `@tdesign/ai-chat-engine` 入口直接指向 `index.ts`，宿主仓库无需先构建本仓库，也不会误用仓库中旧的 `dist` 产物。宿主仓库必须使用能覆盖嵌套包的 workspace 配置，例如：
+将子模块的包目录加入宿主仓库的 `pnpm-workspace.yaml`，并在使用方将 `@tdesign/ai-chat-engine` 的依赖版本设为 `workspace:*`。
 
 ```yaml
 packages:
-  - 'packages/**'
+  - 'packages/ai-core/packages/*'
 ```
 
-```typescript
-// 在宿主仓库的框架绑定层中使用
-import ChatEngine from '@tdesign/ai-chat-engine';
-import type { ChatServiceConfig } from '@tdesign/ai-chat-engine';
+首次使用和更新源码后，在子模块目录安装依赖并构建，再启动宿主项目。
+
+```bash
+pnpm -C packages/ai-core install
+pnpm -C packages/ai-core build
 ```
+
+如需直接联调源码，请在宿主项目的构建工具和 TypeScript 配置中将包名映射到 `packages/ai-core/packages/chat-engine/index.ts`。
 
 ## 开发
 
@@ -77,9 +81,9 @@ pnpm format:check   # Prettier 格式检查
 pnpm verify         # 构建 + 类型 + lint + format 一键校验
 ```
 
-### 发布校验
+### 打包
 
-`packages/chat-engine/package.json` 的 `publishConfig` 会在 pack/publish 时把入口改写为 `dist`，`prepack` 负责重新构建发布产物。
+`prepack` 会重新构建聊天引擎。npm 和 pnpm 打包时均使用 `packages/chat-engine/package.json` 顶层声明的入口。
 
 ## License
 

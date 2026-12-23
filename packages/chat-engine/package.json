@@ -3,9 +3,17 @@
   "version": "0.1.1",
   "description": "TDesign ChatEngine - Framework-agnostic AI chat engine core",
   "type": "module",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "exports": {
-    ".": "./index.ts",
-    "./*": "./*.ts"
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    },
+    "./iife": {
+      "default": "./dist/index.iife.js"
+    }
   },
   "files": [
     "dist",
@@ -20,19 +28,7 @@
     "test": "vitest run --root ../.. packages/chat-engine"
   },
   "publishConfig": {
-    "access": "public",
-    "module": "./dist/index.mjs",
-    "types": "./dist/index.d.mts",
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.mts",
-        "import": "./dist/index.mjs",
-        "default": "./dist/index.mjs"
-      },
-      "./iife": {
-        "default": "./dist/index.iife.js"
-      }
-    }
+    "access": "public"
   },
   "repository": {
     "type": "git",
