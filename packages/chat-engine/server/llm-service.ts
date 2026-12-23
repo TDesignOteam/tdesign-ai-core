@@ -38,6 +38,9 @@ export class LLMService implements ILLMService {
 
   private batchClient: BatchClient | null = null;
 
+  /** 当前批量请求的错误回调。client 上只挂一个监听器，由它转发到这里 */
+  private batchErrorHandler: ((error: Error | Response) => void) | null = null;
+
   private isDestroyed = false;
 
   /** WS 长连接模式标记：initWSConnection 成功后设为 true，表示 WS 连接跨消息复用 */
@@ -61,16 +64,16 @@ export class LLMService implements ILLMService {
     params: ChatRequestParams,
     config: ChatServiceConfig,
   ): Promise<AIMessageContent | AIMessageContent[]> {
-    // 确保只有一个客户端实例
-    this.batchClient = this.batchClient || new BatchClient();
-    this.batchClient.on('error', (error: Error | Response) => {
+    const client = this.ensureBatchClient();
+    // 只更新当前请求的错误回调，避免每次请求都往共享 client 上累积监听器
+    this.batchErrorHandler = (error: Error | Response) => {
       config.onError?.(error);
-    });
+    };
 
     const req: ChatRequestParams & Partial<RequestInit> = (await config.onRequest?.(params)) || params;
 
     try {
-      const data = await this.batchClient.request<AIMessageContent>(
+      const data = await client.request<AIMessageContent>(
         config.endpoint!,
         {
           method: 'POST',
@@ -93,6 +96,19 @@ export class LLMService implements ILLMService {
       config.onError?.(error as Error | Response);
       throw error;
     }
+  }
+
+  /**
+   * 获取复用的批量请求客户端；error 监听器仅在创建时注册一次
+   */
+  private ensureBatchClient(): BatchClient {
+    if (!this.batchClient) {
+      this.batchClient = new BatchClient();
+      this.batchClient.on('error', (error: Error | Response) => {
+        this.batchErrorHandler?.(error);
+      });
+    }
+    return this.batchClient;
   }
 
   /**
@@ -252,6 +268,8 @@ export class LLMService implements ILLMService {
       this.batchClient.abort();
       this.batchClient = null;
     }
+    // 释放最后一次批量请求持有的回调闭包
+    this.batchErrorHandler = null;
   }
 
   /**
