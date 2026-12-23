@@ -4,7 +4,7 @@ English | [简体中文](./README-zh_CN.md)
 
 TDesign AI Chat Engine is a framework-agnostic chat engine core package. It manages conversation state, streaming request orchestration, protocol adapters, and event dispatching, so it can serve as the runtime foundation for UI components, React/Vue hooks, or business SDKs without binding to a specific view framework.
 
-## Installation
+## Installation1
 
 ```bash
 pnpm add @tdesign/ai-chat-engine immer
