@@ -623,10 +623,12 @@ export default class ChatEngine implements IChatEngine {
     if (Array.isArray(customResult) || (customResult && 'status' in customResult)) {
       this.processMessageResult(id, customResult);
     } else {
-      // 任何内容块失败，即视为整体失败
-      const allContentFailed = this.messageStore.messages.find((content) => content.status === 'error');
+      const currentMessage = this.messageStore.getMessageByID(id);
+      const hasError =
+        currentMessage?.status === 'error' ||
+        (currentMessage?.role === 'assistant' && currentMessage.content?.some((content) => content.status === 'error'));
 
-      this.messageStore.setMessageStatus(id, isAborted ? 'stop' : allContentFailed ? 'error' : 'complete');
+      this.messageStore.setMessageStatus(id, isAborted ? 'stop' : hasError ? 'error' : 'complete');
     }
 
     const message = this.messageStore.getMessageByID(id);
