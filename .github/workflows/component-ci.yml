@@ -7,6 +7,7 @@ on:
     paths:
       - 'packages/**'
       - '.github/workflows/component-ci.yml'
+      - '.github/workflows/component-ci-call.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -36,6 +37,14 @@ jobs:
           path: packages/chat-engine/tdesign-ai-chat-engine.tgz
           if-no-files-found: error
           retention-days: 1
+
+      - run: echo ${{ github.event.number }} > pr-id.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pr-id
+          path: pr-id.txt
+          retention-days: 5
 
   tdesign-react-chat:
     needs: pack

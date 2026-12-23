@@ -1,0 +1,137 @@
+name: component-ci-call
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: read
+
+on:
+  workflow_run:
+    workflows:
+      - component-ci
+    types:
+      - completed
+
+jobs:
+  call-context:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      pr_id: ${{ steps.pr.outputs.id }}
+      report: ${{ steps.report.outputs.report }}
+      tdesign_react_chat_domain: ${{ steps.site-domain.outputs.tdesign_react_chat_domain }}
+    steps:
+      - name: Download pr id
+        uses: dawidd6/action-download-artifact@v28
+        with:
+          workflow: ${{ github.event.workflow_run.workflow_id }}
+          run_id: ${{ github.event.workflow_run.id }}
+          name: pr-id
+
+      - name: Set pr id
+        id: pr
+        run: |
+          PR_ID=$(cat pr-id.txt)
+          if [[ ! "$PR_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid PR ID: $PR_ID"
+            exit 1
+          fi
+          echo "id=$PR_ID" >> $GITHUB_OUTPUT
+
+      - name: jobs report
+        id: report
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const pr_id = ${{ steps.pr.outputs.id }};
+            const { data: { jobs } } = await github.rest.actions.listJobsForWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: ${{ github.event.workflow_run.id }},
+              per_page: 100
+            });
+            const ciJob = {
+              lint_status: "",
+              lint_job: "",
+              test_status: "",
+              test_job: "",
+              build_status: "",
+              build_job: "",
+              preview_status: "",
+              preview_job: "",
+            };
+            const tdesign = {
+              "tdesign-react-chat": { ...ciJob },
+            };
+            jobs
+              .filter((job) => job.name.startsWith("tdesign-react-chat ("))
+              .map((job) => {
+                const status = job.conclusion === "success" ? "✅" : "❌";
+                // job.name 'tdesign-react-chat (build)'
+                const regex = /^(\S+)\s+\((\S+)\)$/;
+                const match = job.name.match(regex);
+                tdesign[match[1]][`${match[2]}_status`] = status;
+                tdesign[match[1]][`${match[2]}_job`] = job.html_url;
+
+                if (match[2] === "preview" && job.conclusion === "success") {
+                  tdesign[match[1]][`${match[2]}_status`] = "👀";
+                  const html_url = `https://preview-${match[1]}-pr-${pr_id}-tdesign-common.surge.sh`;
+                  tdesign[match[1]][`${match[2]}_job`] = html_url;
+                }
+              });
+
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${{ github.event.workflow_run.id }}`;
+
+            const report = `
+              # TDesign AI Core CI Test [Open](${runUrl})
+              | Component | Lint | Test | Build | Preview |
+              | --------- | :--: | :--: | :----: | :----: |
+              ${Object.keys(tdesign)
+                .map((component) => {
+                  const lint_text = `[${tdesign[component].lint_status}](${tdesign[component].lint_job})`;
+                  const test_text = `[${tdesign[component].test_status}](${tdesign[component].test_job})`;
+                  const build_text = `[${tdesign[component].build_status}](${tdesign[component].build_job})`;
+                  const preview_text = `[${tdesign[component].preview_status}](${tdesign[component].preview_job})`;
+                  return `| ${component} | ${lint_text} | ${test_text} | ${build_text} | ${preview_text} |`;
+                })
+                .join("\n")}
+            `;
+
+            core.setOutput("report", report);
+
+      - name: site-domain
+        id: site-domain
+        run: |
+          echo "tdesign_react_chat_domain=https://preview-tdesign-react-chat-pr-${{ steps.pr.outputs.id }}-tdesign-common.surge.sh" >> $GITHUB_OUTPUT
+
+  tdesign-react-chat:
+    if: github.event.workflow_run.conclusion == 'success'
+    needs: call-context
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dawidd6/action-download-artifact@v28
+        with:
+          workflow: ${{ github.event.workflow_run.workflow_id }}
+          run_id: ${{ github.event.workflow_run.id }}
+          name: tdesign-react-chat-site
+
+      - uses: TDesignOteam/workflows/actions/setup-surge@main
+        with:
+          token: ${{ secrets.TDESIGN_SURGE_TOKEN }}
+          project: ./
+          domain: ${{ needs.call-context.outputs.tdesign_react_chat_domain }}
+
+  report-comment:
+    if: always()
+    needs:
+      - call-context
+      - tdesign-react-chat
+    runs-on: ubuntu-latest
+    steps:
+      - name: comment
+        uses: TDesignOteam/workflows/actions/maintain-one-comment@main
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          number: '${{ needs.call-context.outputs.pr_id }}'
+          body: ${{ needs.call-context.outputs.report }}
+          body-include: '<!-- AUTO_REPORT_HOOK -->'
