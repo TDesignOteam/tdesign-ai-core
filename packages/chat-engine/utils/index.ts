@@ -135,6 +135,10 @@ export function getMessageContentForCopy(message: ChatMessagesData): string {
     } else if (isThinkingContent(item)) {
       append = item.data.text || '';
     }
+    // 图片、附件等不可复制片段 append 为空串，不能拼分隔符，避免产生空行
+    if (!append) {
+      return pre;
+    }
     if (!pre) {
       return append;
     }
