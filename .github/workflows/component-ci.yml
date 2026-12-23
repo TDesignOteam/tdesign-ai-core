@@ -82,6 +82,12 @@ jobs:
           npm pkg set 'pnpm.overrides.@tdesign/ai-chat-engine=file:./chat-engine.tgz'
           pnpm install
 
+      - name: Verify chat engine dependency
+        working-directory: packages/tdesign-react-aigc
+        run: |
+          pnpm list @tdesign/ai-chat-engine --depth 1 --json |
+            jq -e '.[0].dependencies["@tdesign/web-components-chat"].dependencies["@tdesign/ai-chat-engine"].resolved == "file:chat-engine.tgz"'
+
       - run: ${{ matrix.run }}
 
       - if: matrix.script == 'preview'
