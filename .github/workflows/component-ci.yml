@@ -32,6 +32,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
+          work-directory: packages/chat-engine
           name: tdesign-ai-chat-engine
           path: tdesign-ai-chat-engine.tgz
           if-no-files-found: error
