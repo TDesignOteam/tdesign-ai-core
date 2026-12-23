@@ -13,7 +13,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Pack chat engine
+        run: |
+          pnpm -C packages/chat-engine pack --pack-destination "$PWD"
+          mv tdesign-ai-chat-engine-*.tgz chat-engine.tgz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: chat-engine
+          path: chat-engine.tgz
+          if-no-files-found: error
+          retention-days: 1
+
   tdesign-react:
+    needs: pack
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -38,14 +64,12 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: Tencent/tdesign-react
-          submodules: recursive
 
-      - run: rm -rf packages/ai-core
+      - run: git submodule update --init --depth 1 packages/common
 
-      - name: Checkout tdesign-ai-core
-        uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
         with:
-          path: packages/ai-core
+          name: chat-engine
 
       - uses: pnpm/action-setup@v6
 
@@ -53,7 +77,10 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - run: pnpm install
+      - name: Install React with the PR chat engine
+        run: |
+          npm pkg set 'pnpm.overrides.@tdesign/ai-chat-engine=file:./chat-engine.tgz'
+          pnpm install
 
       - run: ${{ matrix.run }}
 
@@ -61,5 +88,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: tdesign-react-site
-          path: packages/tdesign-react/site/dist
+          path: packages/tdesign-react-aigc/site/dist
+          if-no-files-found: error
           retention-days: 5
