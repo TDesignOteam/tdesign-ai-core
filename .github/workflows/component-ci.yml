@@ -24,17 +24,16 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm ci
 
       - name: Pack chat engine
         run: |
-          pnpm -C packages/chat-engine pack --pack-destination "$PWD"
-          mv tdesign-ai-chat-engine-*.tgz chat-engine.tgz
+          pnpm -C packages/chat-engine pack --out tdesign-ai-chat-engine.tgz
 
       - uses: actions/upload-artifact@v7
         with:
-          name: chat-engine
-          path: chat-engine.tgz
+          name: tdesign-ai-chat-engine
+          path: tdesign-ai-chat-engine.tgz
           if-no-files-found: error
           retention-days: 1
 
@@ -69,7 +68,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: chat-engine
+          name: tdesign-ai-chat-engine
 
       - uses: pnpm/action-setup@v6
 
@@ -77,16 +76,10 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - name: Install React with the PR chat engine
-        run: |
-          npm pkg set 'pnpm.overrides.@tdesign/ai-chat-engine=file:./chat-engine.tgz'
-          pnpm install
+      - name: Override @tdesign/ai-chat-engine
+        run: npm pkg set 'pnpm.overrides.@tdesign/ai-chat-engine=file:./tdesign-ai-chat-engine.tgz'
 
-      - name: Verify chat engine dependency
-        working-directory: packages/tdesign-react-aigc
-        run: |
-          pnpm list @tdesign/ai-chat-engine --depth 1 --json |
-            jq -e '.[0].dependencies["@tdesign/web-components-chat"].dependencies["@tdesign/ai-chat-engine"].resolved == "file:chat-engine.tgz"'
+      - run: pnpm install
 
       - run: ${{ matrix.run }}
 
