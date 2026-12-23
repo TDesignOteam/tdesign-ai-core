@@ -37,7 +37,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  tdesign-react:
+  tdesign-react-chat:
     needs: pack
     runs-on: ubuntu-latest
     strategy:
@@ -60,33 +60,35 @@ jobs:
 
     steps:
       - name: Checkout tdesign-react
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: Tencent/tdesign-react
+          submodules: recursive
 
-      - run: git submodule update --init --depth 1 packages/common
+      - run: rm -rf packages/ai-core
+
+      - name: Checkout tdesign-ai-core
+        uses: actions/checkout@v7
+        with:
+          path: packages/ai-core
 
       - uses: actions/download-artifact@v8
         with:
           name: tdesign-ai-chat-engine
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .node-version
-
+      
       - name: Override @tdesign/ai-chat-engine
         run: npm pkg set 'pnpm.overrides.@tdesign/ai-chat-engine=file:./tdesign-ai-chat-engine.tgz'
 
-      - run: pnpm install
+      - uses: pnpm/setup@v3
+        with:
+          node-version-file: .node-version
 
       - run: ${{ matrix.run }}
 
       - if: matrix.script == 'preview'
         uses: actions/upload-artifact@v7
         with:
-          name: tdesign-react-site
+          name: tdesign-chat-site
           path: packages/tdesign-react-aigc/site/dist
           if-no-files-found: error
           retention-days: 5
