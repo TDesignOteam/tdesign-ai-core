@@ -16,6 +16,6 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm ci
 
       - run: pnpm dlx pkg-pr-new publish './packages/chat-engine' --pnpm --packageManager=npm,pnpm,bun
