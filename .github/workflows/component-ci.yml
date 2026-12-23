@@ -79,9 +79,13 @@ jobs:
       - name: Override @tdesign/ai-chat-engine
         run: npm pkg set 'pnpm.overrides.@tdesign/ai-chat-engine=file:./tdesign-ai-chat-engine.tgz'
 
-      - uses: pnpm/setup@v3
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
+
+      - run: pnpm install
 
       - run: ${{ matrix.run }}
 
