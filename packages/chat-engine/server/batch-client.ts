@@ -26,10 +26,12 @@ export class BatchClient extends EventEmitter {
     // 中止上一个请求
     this.abort();
 
-    this.controller = new AbortController();
+    const controller = new AbortController();
+    this.controller = controller;
     const timeoutId = setTimeout(() => {
-      if (!this.controller?.signal.aborted) {
-        this.controller?.abort();
+      // 使用本次请求的 controller，避免 this.controller 已指向后续请求时误中止新请求
+      if (!controller.signal.aborted) {
+        controller.abort();
       }
       this.emit('error', new TimeoutError(`Request timed out after ${timeout}ms`));
     }, timeout);
@@ -37,7 +39,7 @@ export class BatchClient extends EventEmitter {
     try {
       const response = await fetch(endpoint, {
         ...request,
-        signal: this.controller.signal,
+        signal: controller.signal,
       });
 
       if (!response.ok) {
@@ -53,7 +55,10 @@ export class BatchClient extends EventEmitter {
       return undefined;
     } finally {
       clearTimeout(timeoutId);
-      this.controller = null;
+      // 只有 controller 仍属于本次请求时才清空，避免覆盖后续请求的 controller
+      if (this.controller === controller) {
+        this.controller = null;
+      }
     }
   }
 
