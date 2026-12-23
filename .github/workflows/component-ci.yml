@@ -75,7 +75,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: tdesign-ai-chat-engine
-      
+
       - name: Override @tdesign/ai-chat-engine
         run: npm pkg set 'pnpm.overrides.@tdesign/ai-chat-engine=file:./tdesign-ai-chat-engine.tgz'
 
