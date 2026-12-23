@@ -75,7 +75,7 @@ jobs:
 
                 if (match[2] === "preview" && job.conclusion === "success") {
                   tdesign[match[1]][`${match[2]}_status`] = "👀";
-                  const html_url = `https://preview-${match[1]}-pr-${pr_id}-tdesign-common.surge.sh`;
+                  const html_url = `https://preview-${match[1]}-pr-${pr_id}-tdesign-ai-core.surge.sh`;
                   tdesign[match[1]][`${match[2]}_job`] = html_url;
                 }
               });
@@ -102,7 +102,7 @@ jobs:
       - name: site-domain
         id: site-domain
         run: |
-          echo "tdesign_react_chat_domain=https://preview-tdesign-react-chat-pr-${{ steps.pr.outputs.id }}-tdesign-common.surge.sh" >> $GITHUB_OUTPUT
+          echo "tdesign_react_chat_domain=https://preview-tdesign-react-chat-pr-${{ steps.pr.outputs.id }}-tdesign-ai-core.surge.sh" >> $GITHUB_OUTPUT
 
   tdesign-react-chat:
     if: github.event.workflow_run.conclusion == 'success'
