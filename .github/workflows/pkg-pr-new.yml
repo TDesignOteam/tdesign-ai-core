@@ -16,7 +16,7 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - run: pnpm install
+      - run: pnpm ci
 
       - run: pnpm build
 
