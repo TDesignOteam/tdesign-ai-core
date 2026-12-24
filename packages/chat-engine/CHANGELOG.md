@@ -5,13 +5,13 @@
 ### 🐞 Bug Fixes
 
 - 修复同一会话中一次请求失败后，后续正常回复被误标为 `error` 的问题 @RSS1102 ([#62](https://github.com/TDesignOteam/tdesign-ai-core/pull/62))
-- `ChatEngine`: 
+- `ChatEngine`:
   - `destroy()` / `abortChat()` 在 `init()` 之前调用不再抛错，`ReactiveState` 新增 `isInitialized` getter @lnuxe ([#60](https://github.com/TDesignOteam/tdesign-ai-core/pull/60))
   - `BatchClient` 旧请求结束或超时不再清空、误中止后续请求的 controller @LzhengH ([#69](https://github.com/TDesignOteam/tdesign-ai-core/pull/69))
   - 批量请求错误监听器只在创建 `BatchClient` 时注册一次，避免随请求累积和闭包泄漏 @LzhengH ([#70](https://github.com/TDesignOteam/tdesign-ai-core/pull/70))
   - `getMessageContentForCopy` 跳过不可复制片段，避免复制内容出现空行 @LzhengH ([#74](https://github.com/TDesignOteam/tdesign-ai-core/pull/74))
   - SSE 握手失败时进入 `ERROR` 状态，不再误置为 `CONNECTED` @LzhengH ([#75](https://github.com/TDesignOteam/tdesign-ai-core/pull/75))
-- `Shared`: 
+- `Shared`:
   - `immutable-patch` 的数组 `add`/`move` 改为插入语义，`remove` 忽略 `"-"`，路径 `"/"` 按空字符串键处理 @lnuxe ([#46](https://github.com/TDesignOteam/tdesign-ai-core/pull/46))
   - 修复 json-patch 空字符串下标、validator 操作索引及自带 `hasOwnProperty` 键比较问题 @LzhengH ([#72](https://github.com/TDesignOteam/tdesign-ai-core/pull/72))
   - `SimpleEventEmitter.emit` 改为在监听器快照上遍历，避免 `once` 注册导致后续监听器被跳过 @LzhengH ([#73](https://github.com/TDesignOteam/tdesign-ai-core/pull/73))
